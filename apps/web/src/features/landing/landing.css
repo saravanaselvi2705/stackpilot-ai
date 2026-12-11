@@ -305,6 +305,25 @@
   fill: #ffffff;
 }
 
+.landing-theme input,
+.landing-theme textarea,
+.landing-theme select {
+  color: var(--ink) !important;
+  background-color: var(--white) !important;
+  border-color: var(--line) !important;
+}
+
+.landing-theme input::placeholder,
+.landing-theme textarea::placeholder {
+  color: var(--ink-soft) !important;
+  opacity: 0.75 !important;
+}
+
+.landing-theme select option {
+  color: var(--ink) !important;
+  background-color: var(--white) !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .landing-theme {
     scroll-behavior: auto;

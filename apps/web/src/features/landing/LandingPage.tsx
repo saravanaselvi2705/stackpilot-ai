@@ -1,8 +1,16 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import SEO from '../../components/SEO';
+import API from '../../services/api';
+import PresentationDownloadModal from '../../components/PresentationDownloadModal';
 import './landing.css';
-import { IoCloseOutline, IoMenuOutline } from 'react-icons/io5';
+import {
+  IoCheckmarkCircle,
+  IoCloseOutline,
+  IoMailOutline,
+  IoMenuOutline,
+  IoSendOutline
+} from 'react-icons/io5';
 
 const StackPilotLogoMark: React.FC = () => (
   <svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" className="shrink-0">
@@ -172,7 +180,7 @@ const faqs = [
   },
   {
     q: 'How can I request a live demo or the product deck?',
-    a: 'Open the live demo from the top of this page, download the product deck, or message us on WhatsApp for a guided walkthrough.'
+    a: 'Click Try the live demo to reach our contact form, request the product deck via email, or message us on WhatsApp for a guided walkthrough.'
   },
   {
     q: 'Who provides support?',
@@ -180,8 +188,45 @@ const faqs = [
   }
 ];
 
+interface ContactFormState {
+  name: string;
+  email: string;
+  phone: string;
+  companyName: string;
+  requestType: string;
+  message: string;
+}
+
+const initialContactState: ContactFormState = {
+  name: '',
+  email: '',
+  phone: '',
+  companyName: '',
+  requestType: 'Live Demo Request',
+  message: ''
+};
+
 export const LandingPage: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isPptModalOpen, setIsPptModalOpen] = useState(false);
+  const [isRequirementModalOpen, setIsRequirementModalOpen] = useState(false);
+
+  const contactNameInputRef = useRef<HTMLInputElement | null>(null);
+
+  // On-page Contact Form state
+  const [contactForm, setContactForm] = useState<ContactFormState>(initialContactState);
+  const [contactLoading, setContactLoading] = useState(false);
+  const [contactSuccess, setContactSuccess] = useState(false);
+  const [contactError, setContactError] = useState('');
+
+  // Requirements Popup Form state
+  const [reqForm, setReqForm] = useState<ContactFormState>({
+    ...initialContactState,
+    requestType: 'Project Requirements & Quote'
+  });
+  const [reqLoading, setReqLoading] = useState(false);
+  const [reqSuccess, setReqSuccess] = useState(false);
+  const [reqError, setReqError] = useState('');
 
   const scrollTo = (id: string) => {
     setIsMobileMenuOpen(false);
@@ -191,13 +236,120 @@ export const LandingPage: React.FC = () => {
     }
   };
 
+  const goToContactForm = (requestType = 'Live Demo Request') => {
+    setIsMobileMenuOpen(false);
+    setContactSuccess(false);
+    setContactError('');
+    setContactForm((prev) => ({ ...prev, requestType }));
+    const el = document.getElementById('contact');
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(() => {
+        contactNameInputRef.current?.focus({ preventScroll: true });
+      }, 450);
+    }
+  };
+
+  const openRequirementsModal = () => {
+    setReqSuccess(false);
+    setReqError('');
+    setIsRequirementModalOpen(true);
+  };
+
+  const handleContactSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setContactError('');
+
+    const trimmedName = contactForm.name.trim();
+    const trimmedEmail = contactForm.email.trim();
+    const trimmedMessage = contactForm.message.trim();
+
+    if (!trimmedName || !trimmedEmail) {
+      setContactError('Please enter your name and email address.');
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmedEmail)) {
+      setContactError('Please enter a valid email address.');
+      return;
+    }
+
+    if (!trimmedMessage) {
+      setContactError('Please share your requirements or demo details.');
+      return;
+    }
+
+    setContactLoading(true);
+    try {
+      await API.enquiries.create({
+        name: trimmedName,
+        email: trimmedEmail,
+        phone: contactForm.phone.trim(),
+        companyName: contactForm.companyName.trim(),
+        requestType: contactForm.requestType,
+        message: trimmedMessage
+      });
+      setContactSuccess(true);
+      setContactForm(initialContactState);
+    } catch (err) {
+      console.error('Contact form submission error:', err);
+      setContactError('Unable to send right now. Please try again.');
+    } finally {
+      setContactLoading(false);
+    }
+  };
+
+  const handleRequirementModalSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReqError('');
+
+    const trimmedName = reqForm.name.trim();
+    const trimmedEmail = reqForm.email.trim();
+    const trimmedMessage = reqForm.message.trim();
+
+    if (!trimmedName || !trimmedEmail) {
+      setReqError('Please enter your name and email ID.');
+      return;
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(trimmedEmail)) {
+      setReqError('Please enter a valid email ID.');
+      return;
+    }
+
+    if (!trimmedMessage) {
+      setReqError('Please describe your requirements.');
+      return;
+    }
+
+    setReqLoading(true);
+    try {
+      await API.enquiries.create({
+        name: trimmedName,
+        email: trimmedEmail,
+        phone: reqForm.phone.trim(),
+        companyName: reqForm.companyName.trim(),
+        requestType: 'Project Requirements & Quote',
+        message: trimmedMessage
+      });
+      setReqSuccess(true);
+    } catch (err) {
+      console.error('Requirement modal submission error:', err);
+      setReqError('Unable to send right now. Please try again.');
+    } finally {
+      setReqLoading(false);
+    }
+  };
+
   return (
     <div className="landing-theme min-h-screen relative overflow-x-hidden">
       <SEO
         title="StackPilot AI | CRM, Project Management & Invoicing Software for Software Teams in India"
         description="StackPilot AI is all-in-one business software: CRM, project management, task boards, AI requirement (SRS) generator, timesheets and invoicing in one workspace. Customised to your needs. Request a quote."
         keywords="CRM and project management software, project management software India, CRM software for small business, software agency management software, IT company management software, task management software, kanban board software, AI SRS generator, requirements management tool, automated invoicing software, timesheet software, client portal software, business operations software, all-in-one business management software, custom business management software, StackPilot AI"
-        ogImage="/images/stackpilot-workspace.png"
+        ogImage="/images/stackpilot-workspace.webp"
       />
 
       {/* Sticky Header */}
@@ -275,10 +427,10 @@ export const LandingPage: React.FC = () => {
               Log in
             </Link>
             <a
-              href="#quote"
+              href="#contact"
               onClick={(e) => {
                 e.preventDefault();
-                scrollTo('quote');
+                goToContactForm('Project Requirements & Quote');
               }}
               className="landing-btn landing-btn-primary landing-btn-sm"
             >
@@ -289,10 +441,10 @@ export const LandingPage: React.FC = () => {
           {/* Mobile Menu Controls */}
           <div className="flex lg:hidden items-center gap-2.5">
             <a
-              href="#quote"
+              href="#contact"
               onClick={(e) => {
                 e.preventDefault();
-                scrollTo('quote');
+                goToContactForm('Project Requirements & Quote');
               }}
               className="landing-btn landing-btn-primary landing-btn-sm"
             >
@@ -320,6 +472,7 @@ export const LandingPage: React.FC = () => {
               { label: 'Why StackPilot', id: 'why' },
               { label: 'Use cases', id: 'use-cases' },
               { label: 'Get a quote', id: 'quote' },
+              { label: 'Contact', id: 'contact' },
               { label: 'FAQ', id: 'faq' }
             ].map((item) => (
               <a
@@ -359,21 +512,20 @@ export const LandingPage: React.FC = () => {
               tools and see your whole business in one place.
             </p>
             <div className="flex flex-wrap justify-center gap-3.5">
-              <a
+              <button
+                type="button"
                 className="landing-btn landing-btn-primary"
-                href="https://stackpilot-ai-seven.vercel.app/"
-                target="_blank"
-                rel="noopener noreferrer"
+                onClick={() => goToContactForm('Live Demo Request')}
               >
                 Try the live demo
-              </a>
-              <a
+              </button>
+              <button
+                type="button"
                 className="landing-btn landing-btn-ghost"
-                href="/assets/StackPilot-AI-Enterprise-Deck.pptx"
-                download="StackPilot-AI-Enterprise-Deck.pptx"
+                onClick={() => setIsPptModalOpen(true)}
               >
-                Download product deck (PPT)
-              </a>
+                Request product deck (PPT)
+              </button>
             </div>
 
             <figure className="landing-shot">
@@ -526,18 +678,212 @@ export const LandingPage: React.FC = () => {
               >
                 Request a quote on WhatsApp
               </a>
-              <a
+              <button
+                type="button"
                 className="landing-btn landing-btn-ghost"
-                href="mailto:creovixstack@gmail.com?subject=StackPilot%20AI%20quote%20request"
+                onClick={openRequirementsModal}
               >
                 Email your requirements
-              </a>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* Contact & Live Demo Request Form */}
+        <section id="contact" aria-labelledby="c-h" className="py-19 bg-[var(--white)] border-t border-[var(--line)]">
+          <div className="landing-wrap grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
+            <div className="lg:col-span-5 space-y-4">
+              <span className="landing-tag">Contact Creovix Stack</span>
+              <h2
+                id="c-h"
+                className="font-head font-bold text-[clamp(1.7rem,3.3vw,2.4rem)] text-[var(--ink)]"
+              >
+                Book a live demo or share your requirements
+              </h2>
+              <p className="text-[1.02rem] text-[var(--ink-soft)]">
+                Fill in your details and requirements below. Your submission is sent directly to{' '}
+                <strong className="text-[var(--ink)]">creovixstack@gmail.com</strong> so our team
+                can schedule your walkthrough or prepare a fixed quote.
+              </p>
+              <div className="p-4 rounded-xl bg-[var(--mist)] border border-[var(--line)] space-y-2 text-sm text-[var(--ink-soft)]">
+                <p>
+                  <strong className="text-[var(--ink)]">Direct email:</strong>{' '}
+                  <a
+                    href="mailto:creovixstack@gmail.com"
+                    className="text-[var(--teal-dark)] font-semibold no-underline hover:underline"
+                  >
+                    creovixstack@gmail.com
+                  </a>
+                </p>
+                <p>
+                  <strong className="text-[var(--ink)]">WhatsApp:</strong>{' '}
+                  <a
+                    href="https://wa.me/918075995734"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[var(--teal-dark)] font-semibold no-underline hover:underline"
+                  >
+                    +91 8075995734
+                  </a>
+                </p>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7 bg-[var(--paper)] border border-[var(--line)] rounded-xl p-6 sm:p-8">
+              {contactSuccess ? (
+                <div className="text-center py-8 space-y-4">
+                  <div className="w-16 h-16 mx-auto rounded-full bg-[var(--lilac)] text-[var(--teal-dark)] flex items-center justify-center">
+                    <IoCheckmarkCircle size={36} />
+                  </div>
+                  <h3 className="font-head text-2xl font-bold text-[var(--ink)]">
+                    Request Sent to Creovix Stack!
+                  </h3>
+                  <p className="text-sm text-[var(--ink-soft)] max-w-md mx-auto">
+                    Thank you! Your requirements have been shared with{' '}
+                    <strong className="text-[var(--ink)]">creovixstack@gmail.com</strong>. We will
+                    reach out shortly.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setContactSuccess(false)}
+                    className="landing-btn landing-btn-ghost landing-btn-sm"
+                  >
+                    Send another message
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleContactSubmit} className="space-y-4">
+                  {contactError && (
+                    <div className="px-4 py-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+                      {contactError}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="contact-name" className="block text-xs font-bold text-[var(--ink)] mb-1">
+                        Name <span className="text-[var(--teal-dark)]">*</span>
+                      </label>
+                      <input
+                        ref={contactNameInputRef}
+                        id="contact-name"
+                        type="text"
+                        required
+                        placeholder="Your full name"
+                        value={contactForm.name}
+                        onChange={(e) => {
+                          setContactForm({ ...contactForm, name: e.target.value });
+                          setContactError('');
+                        }}
+                        className="w-full border border-[var(--line)] rounded-lg px-3.5 py-2.5 text-sm outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="contact-email" className="block text-xs font-bold text-[var(--ink)] mb-1">
+                        Email ID <span className="text-[var(--teal-dark)]">*</span>
+                      </label>
+                      <input
+                        id="contact-email"
+                        type="email"
+                        required
+                        placeholder="you@company.com"
+                        value={contactForm.email}
+                        onChange={(e) => {
+                          setContactForm({ ...contactForm, email: e.target.value });
+                          setContactError('');
+                        }}
+                        className="w-full border border-[var(--line)] rounded-lg px-3.5 py-2.5 text-sm outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label htmlFor="contact-phone" className="block text-xs font-bold text-[var(--ink)] mb-1">
+                        Phone / WhatsApp <span className="font-normal text-[var(--ink-soft)]">(Optional)</span>
+                      </label>
+                      <input
+                        id="contact-phone"
+                        type="tel"
+                        placeholder="+91 98765 43210"
+                        value={contactForm.phone}
+                        onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
+                        className="w-full border border-[var(--line)] rounded-lg px-3.5 py-2.5 text-sm outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="contact-company" className="block text-xs font-bold text-[var(--ink)] mb-1">
+                        Company Name <span className="font-normal text-[var(--ink-soft)]">(Optional)</span>
+                      </label>
+                      <input
+                        id="contact-company"
+                        type="text"
+                        placeholder="Your company"
+                        value={contactForm.companyName}
+                        onChange={(e) =>
+                          setContactForm({ ...contactForm, companyName: e.target.value })
+                        }
+                        className="w-full border border-[var(--line)] rounded-lg px-3.5 py-2.5 text-sm outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label htmlFor="contact-type" className="block text-xs font-bold text-[var(--ink)] mb-1">
+                      Enquiry Type
+                    </label>
+                    <select
+                      id="contact-type"
+                      value={contactForm.requestType}
+                      onChange={(e) =>
+                        setContactForm({ ...contactForm, requestType: e.target.value })
+                      }
+                      className="w-full border border-[var(--line)] rounded-lg px-3.5 py-2.5 text-sm outline-none"
+                    >
+                      <option value="Live Demo Request">Live Demo Request</option>
+                      <option value="Project Requirements & Quote">
+                        Project Requirements &amp; Quote
+                      </option>
+                      <option value="Customisation & Branding Enquiry">
+                        Customisation &amp; Branding Enquiry
+                      </option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label htmlFor="contact-message" className="block text-xs font-bold text-[var(--ink)] mb-1">
+                      Requirements / Message <span className="text-[var(--teal-dark)]">*</span>
+                    </label>
+                    <textarea
+                      id="contact-message"
+                      rows={4}
+                      required
+                      placeholder="Tell us your team size, modules you need (CRM, Projects, Tasks, Billing, AI), or preferred demo time..."
+                      value={contactForm.message}
+                      onChange={(e) => {
+                        setContactForm({ ...contactForm, message: e.target.value });
+                        setContactError('');
+                      }}
+                      className="w-full border border-[var(--line)] rounded-lg px-3.5 py-2.5 text-sm outline-none resize-y"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={contactLoading}
+                    className="landing-btn landing-btn-primary w-full"
+                  >
+                    <IoSendOutline size={16} />
+                    {contactLoading ? 'Sending to Creovix Stack...' : 'Submit Requirements'}
+                  </button>
+                </form>
+              )}
             </div>
           </div>
         </section>
 
         {/* FAQ */}
-        <section id="faq" aria-labelledby="faq-h" className="landing-faq py-19">
+        <section id="faq" aria-labelledby="faq-h" className="landing-faq py-19 border-t border-[var(--line)]">
           <div className="landing-wrap">
             <h2
               id="faq-h"
@@ -564,18 +910,17 @@ export const LandingPage: React.FC = () => {
               Ready to see StackPilot AI for your business?
             </h2>
             <p>
-              Explore the live demo, then tell us your requirements for a quote tailored to your
+              Request a guided demo, then tell us your requirements for a quote tailored to your
               team.
             </p>
             <div className="flex flex-wrap justify-center gap-3.5">
-              <a
+              <button
+                type="button"
                 className="landing-btn landing-btn-primary"
-                href="https://stackpilot-ai-seven.vercel.app/"
-                target="_blank"
-                rel="noopener noreferrer"
+                onClick={() => goToContactForm('Live Demo Request')}
               >
                 Try the live demo
-              </a>
+              </button>
               <a
                 className="landing-btn landing-btn-ghost"
                 href="#quote"
@@ -762,6 +1107,171 @@ export const LandingPage: React.FC = () => {
           <path d="M12 2a10 10 0 0 0-8.6 15l-1.4 5 5.1-1.3A10 10 0 1 0 12 2zm5.2 14c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.8s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 1.9c.1.2.1.4 0 .6l-.4.6c-.1.2-.3.4-.1.7.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.3 2.4 1.5.3.1.5.1.7-.1l.9-1.1c.2-.3.4-.2.7-.1l1.8.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4z" />
         </svg>
       </a>
+
+      {/* PPT Request Popup Modal (Shares PPT via Email — No Direct Download) */}
+      <PresentationDownloadModal
+        isOpen={isPptModalOpen}
+        onClose={() => setIsPptModalOpen(false)}
+      />
+
+      {/* Requirements Email Popup Modal */}
+      {isRequirementModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#12301f]/70 backdrop-blur-sm">
+          <div className="bg-[#fbfefc] rounded-2xl border border-[#d8ede0] p-7 sm:p-8 max-w-lg w-full shadow-2xl relative text-left overflow-hidden">
+            <div className="absolute top-0 inset-x-0 h-1.5 bg-gradient-to-r from-[#166534] via-[#15803d] to-[#7bdca3]" />
+
+            <button
+              type="button"
+              onClick={() => setIsRequirementModalOpen(false)}
+              className="absolute top-5 right-5 text-[#4a6556] hover:text-[#12301f] cursor-pointer p-1 rounded-lg hover:bg-[#eefaf3] transition-colors bg-transparent border-0"
+              aria-label="Close requirements modal"
+            >
+              <IoCloseOutline size={22} />
+            </button>
+
+            {reqSuccess ? (
+              <div className="text-center py-5 space-y-4">
+                <div className="w-16 h-16 mx-auto rounded-2xl bg-[#e0f4e8] text-[#15803d] flex items-center justify-center">
+                  <IoCheckmarkCircle size={36} />
+                </div>
+                <h3 className="font-head text-2xl font-bold text-[#12301f]">
+                  Requirements Shared!
+                </h3>
+                <p className="text-sm text-[#4a6556] leading-relaxed">
+                  Thank you, <strong className="text-[#12301f]">{reqForm.name}</strong>! Your
+                  requirements have been sent to{' '}
+                  <strong className="text-[#15803d]">creovixstack@gmail.com</strong>. Our team
+                  will reply with a tailored quote shortly.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsRequirementModalOpen(false);
+                    setReqForm({
+                      ...initialContactState,
+                      requestType: 'Project Requirements & Quote'
+                    });
+                  }}
+                  className="landing-btn landing-btn-primary w-full"
+                >
+                  Done
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="mb-5">
+                  <span className="px-3 py-1 rounded-full bg-[#e0f4e8] text-[#15803d] text-xs font-semibold inline-flex items-center gap-1.5">
+                    <IoMailOutline size={14} /> Send to Creovix Stack
+                  </span>
+                  <h3 className="font-head text-2xl font-bold text-[#12301f] mt-2.5">
+                    Share Your Requirements
+                  </h3>
+                  <p className="text-sm text-[#4a6556] mt-1 leading-relaxed">
+                    Tell us what your team needs and we will forward your requirements directly to{' '}
+                    <strong className="text-[#12301f]">creovixstack@gmail.com</strong>.
+                  </p>
+                </div>
+
+                {reqError && (
+                  <div className="mb-4 px-4 py-2.5 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-semibold">
+                    {reqError}
+                  </div>
+                )}
+
+                <form onSubmit={handleRequirementModalSubmit} className="space-y-3.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-[#12301f] mb-1">
+                        Name <span className="text-[#15803d]">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="Your full name"
+                        value={reqForm.name}
+                        onChange={(e) => {
+                          setReqForm({ ...reqForm, name: e.target.value });
+                          setReqError('');
+                        }}
+                        className="w-full border border-[#d8ede0] rounded-lg px-3.5 py-2.5 text-sm outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#12301f] mb-1">
+                        Email ID <span className="text-[#15803d]">*</span>
+                      </label>
+                      <input
+                        type="email"
+                        required
+                        placeholder="you@company.com"
+                        value={reqForm.email}
+                        onChange={(e) => {
+                          setReqForm({ ...reqForm, email: e.target.value });
+                          setReqError('');
+                        }}
+                        className="w-full border border-[#d8ede0] rounded-lg px-3.5 py-2.5 text-sm outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-[#12301f] mb-1">
+                        Company <span className="font-normal text-[#4a6556]">(Optional)</span>
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Company name"
+                        value={reqForm.companyName}
+                        onChange={(e) => setReqForm({ ...reqForm, companyName: e.target.value })}
+                        className="w-full border border-[#d8ede0] rounded-lg px-3.5 py-2.5 text-sm outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#12301f] mb-1">
+                        Phone <span className="font-normal text-[#4a6556]">(Optional)</span>
+                      </label>
+                      <input
+                        type="tel"
+                        placeholder="+91 98765 43210"
+                        value={reqForm.phone}
+                        onChange={(e) => setReqForm({ ...reqForm, phone: e.target.value })}
+                        className="w-full border border-[#d8ede0] rounded-lg px-3.5 py-2.5 text-sm outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-[#12301f] mb-1">
+                      Requirements <span className="text-[#15803d]">*</span>
+                    </label>
+                    <textarea
+                      rows={4}
+                      required
+                      placeholder="Describe your team size, modules needed (CRM, Projects, Tasks, Billing, AI), custom workflows or branding..."
+                      value={reqForm.message}
+                      onChange={(e) => {
+                        setReqForm({ ...reqForm, message: e.target.value });
+                        setReqError('');
+                      }}
+                      className="w-full border border-[#d8ede0] rounded-lg px-3.5 py-2.5 text-sm outline-none resize-none"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={reqLoading}
+                    className="landing-btn landing-btn-primary w-full"
+                  >
+                    <IoSendOutline size={16} />
+                    {reqLoading ? 'Sharing Requirements...' : 'Send Requirements to Creovix'}
+                  </button>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

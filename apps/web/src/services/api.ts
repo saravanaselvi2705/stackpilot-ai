@@ -1588,6 +1588,15 @@ export const API = {
 
   enquiries: {
     async create(data: Omit<Enquiry, '_id' | 'status' | 'createdAt'>): Promise<Enquiry> {
+      try {
+        const res = await apiClient.post('/enquiries', data);
+        if (res.data?.data) {
+          return res.data.data;
+        }
+      } catch (err) {
+        console.warn('Backend enquiries API call failed. Falling back to Mock DB...', err);
+      }
+
       const enquiries = mockDB.getEnquiries();
       const newEnquiry: Enquiry = {
         _id: `enq-${Date.now()}`,
@@ -1606,7 +1615,7 @@ export const API = {
         userName: data.name,
         userRole: 'Client',
         action: 'New Lead Enquiry Submitted',
-        details: `Enquiry from ${data.email} (${data.companyName}) sent to creovixstack@gmail.com`,
+        details: `Enquiry from ${data.email} (${data.companyName || data.requestType || 'Lead'}) sent to creovixstack@gmail.com`,
         createdAt: new Date().toISOString()
       });
       mockDB.saveActivities(activities);
@@ -1625,9 +1634,9 @@ export const API = {
   presentationRequests: {
     async create(data: Omit<PresentationRequest, '_id' | 'status' | 'createdAt'>): Promise<PresentationRequest> {
       try {
-        if (!API.isMockMode) {
-          const res = await apiClient.post('/presentation-requests', data);
-          return res.data.data || res.data;
+        const res = await apiClient.post('/presentation-requests', data);
+        if (res.data?.data) {
+          return res.data.data;
         }
       } catch (err) {
         console.warn('Backend presentation-requests API call failed. Falling back to Mock DB...', err);
@@ -1637,7 +1646,7 @@ export const API = {
       const newReq: PresentationRequest = {
         _id: `pr-${Date.now()}`,
         ...data,
-        status: 'Pending',
+        status: 'Sent',
         createdAt: new Date().toISOString()
       };
       requests.push(newReq);
@@ -1650,8 +1659,8 @@ export const API = {
         userId: 'u-system',
         userName: data.name,
         userRole: 'Client',
-        action: 'Product Deck Downloaded',
-        details: `PPT presentation downloaded by ${data.name} (${data.email}, ${data.companyName || 'Lead'})`,
+        action: 'Product Deck Requested via Email',
+        details: `PPT presentation shared via email to ${data.email} (${data.purpose || data.companyName || 'Lead'})`,
         createdAt: new Date().toISOString()
       });
       mockDB.saveActivities(activities);
@@ -1670,7 +1679,9 @@ export const API = {
             status: 'Lead',
             value: 0,
             tags: ['Presentation Lead'],
-            notes: 'Downloaded Product Presentation Deck (PPT) via Landing Page',
+            notes: data.purpose
+              ? `Requested Product Presentation Deck (PPT) via Email. Purpose: ${data.purpose}`
+              : 'Requested Product Presentation Deck (PPT) via Email on Landing Page',
             createdAt: new Date().toISOString()
           });
           mockDB.saveLeads(leads);
